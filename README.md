@@ -43,6 +43,11 @@ bool palette = png.HasPalette();          // true for IndexedColor
 bool gray = png.IsGrayscale();            // true for Grayscale / GrayscaleWithAlpha
 ```
 
+The decoder throws `PngFormatException` for truncated chunks and invalid chunk
+lengths detected before reading the payload. On seekable streams it checks
+that the payload and CRC fit. On non-seekable streams it buffers large metadata
+chunks incrementally. These checks do not impose an overall memory or image size limit.
+
 ## Encoding
 
 ```C#

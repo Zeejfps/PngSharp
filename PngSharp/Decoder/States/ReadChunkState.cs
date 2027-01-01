@@ -26,6 +26,7 @@ internal sealed class ReadChunkState : IDecoderState
         var reader = decoder.Reader;
         reader.ReadChunkHeader(out var header);
         m_Logger.Debug(header.ToString());
+        ValidateChunkLength(header);
 
         // Track IDAT consecutive requirement: if we've seen IDAT and this is not IDAT or IEND,
         // then the IDAT run is finished.
@@ -220,5 +221,50 @@ internal sealed class ReadChunkState : IDecoderState
 
         reader.ReadChunkData(header.ChunkSizeInBytes);
         reader.ReadAndValidateCrc(header.Id);
+    }
+
+    private void ValidateChunkLength(ChunkHeader header)
+    {
+        var size = header.ChunkSizeInBytes;
+        var ihdr = m_Decoder.IhdrChunkData;
+        var valid = header.Id switch
+        {
+            HeaderIds.IEND => size == 0,
+            HeaderIds.SRGB => size == 1,
+            HeaderIds.GAMA => size == 4,
+            HeaderIds.PHYS => size == 9,
+            HeaderIds.CHRM => size == 32,
+            HeaderIds.TIME => size == 7,
+            HeaderIds.PLTE when ihdr.ColorType == ColorType.IndexedColor && ihdr.BitDepth < 8
+                => size <= 3 * (1 << ihdr.BitDepth),
+            HeaderIds.TRNS => ihdr.ColorType switch
+            {
+                ColorType.Grayscale => size == 2,
+                ColorType.TrueColor => size == 6,
+                ColorType.IndexedColor => size <= m_Decoder.Plte?.EntryCount,
+                _ => false,
+            },
+            HeaderIds.BKGD => ihdr.ColorType switch
+            {
+                ColorType.Grayscale or ColorType.GrayscaleWithAlpha => size == 2,
+                ColorType.TrueColor or ColorType.TrueColorWithAlpha => size == 6,
+                ColorType.IndexedColor => size == 1,
+                _ => false,
+            },
+            HeaderIds.SBIT => ihdr.ColorType switch
+            {
+                ColorType.Grayscale => size == 1,
+                ColorType.GrayscaleWithAlpha => size == 2,
+                ColorType.TrueColor or ColorType.IndexedColor => size == 3,
+                ColorType.TrueColorWithAlpha => size == 4,
+                _ => false,
+            },
+            HeaderIds.TEXT => size >= 2,
+            HeaderIds.ZTXT or HeaderIds.ICCP or HeaderIds.EXIF => size >= 4,
+            HeaderIds.ITXT => size >= 6,
+            _ => true,
+        };
+        if (!valid)
+            throw new PngFormatException($"Invalid {header.Id} chunk length: {size}.");
     }
 }

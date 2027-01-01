@@ -76,6 +76,11 @@ internal sealed class PngReader
         var chunkSize = ReadUInt32();
         m_Crc32.Reset();
         var chunkName = ReadChunkHeaderId();
+        if (chunkSize > int.MaxValue)
+            throw new PngFormatException($"Invalid {chunkName} chunk length: {chunkSize}.");
+        if (m_Stream.CanSeek && m_Stream.Length - m_Stream.Position < (long)chunkSize + sizeof(uint))
+            throw UnexpectedEndOfStream();
+
         header = new ChunkHeader
         {
             ChunkSizeInBytes = (int)chunkSize,
@@ -85,8 +90,8 @@ internal sealed class PngReader
 
     public PlteChunkData ReadPlteChunkData(int chunkSize)
     {
-        if (chunkSize == 0 || chunkSize % 3 != 0)
-            throw new PngFormatException($"PLTE chunk data length {chunkSize} must be a positive multiple of 3.");
+        if (chunkSize is 0 or > 768 || chunkSize % 3 != 0)
+            throw new PngFormatException($"PLTE chunk data length {chunkSize} must be a positive multiple of 3 up to 768.");
 
         var entries = new byte[chunkSize];
         ReadBytes(entries);
@@ -95,15 +100,13 @@ internal sealed class PngReader
 
     public TrnsChunkData ReadTrnsChunkData(int chunkSize)
     {
-        var data = new byte[chunkSize];
-        ReadBytes(data);
+        var data = ReadChunkBytes(chunkSize);
         return new TrnsChunkData { Data = data };
     }
 
     public TextChunk ReadTxtChunkData(int chunkSize)
     {
-        var data = new byte[chunkSize];
-        ReadBytes(data);
+        var data = ReadChunkBytes(chunkSize);
 
         var nullIndex = Array.IndexOf(data, (byte)0);
         var keyword = Encoding.Latin1.GetString(data, 0, nullIndex);
@@ -116,8 +119,7 @@ internal sealed class PngReader
 
     public ZTextChunk ReadZtxtChunkData(int chunkSize)
     {
-        var data = new byte[chunkSize];
-        ReadBytes(data);
+        var data = ReadChunkBytes(chunkSize);
 
         var nullIndex = Array.IndexOf(data, (byte)0);
         var keyword = Encoding.Latin1.GetString(data, 0, nullIndex);
@@ -130,8 +132,7 @@ internal sealed class PngReader
 
     public ITextChunk ReadItxtChunkData(int chunkSize)
     {
-        var data = new byte[chunkSize];
-        ReadBytes(data);
+        var data = ReadChunkBytes(chunkSize);
 
         // keyword \0 compressionFlag compressionMethod languageTag \0 translatedKeyword \0 text/compressedText
         var nullIndex = Array.IndexOf(data, (byte)0);
@@ -219,10 +220,26 @@ internal sealed class PngReader
         m_Crc32.Update(buffer);
     }
 
-    public void ReadIdatChunkDataIntoStream(ChunkHeader header, Stream stream)
+    private byte[] ReadChunkBytes(int chunkSize)
     {
-        var chunkSize = header.ChunkSizeInBytes;
-        var remainingBytesToRead = chunkSize;
+        if (chunkSize > Array.MaxLength)
+            throw new PngFormatException("Chunk data exceeds the maximum array length.");
+
+        // Without a known remaining length, grow only as bytes actually arrive.
+        if (!m_Stream.CanSeek && chunkSize > m_Buffer.Length)
+        {
+            using var data = new MemoryStream();
+            ReadChunkData(chunkSize, data);
+            return data.ToArray();
+        }
+
+        var bytes = new byte[chunkSize];
+        ReadBytes(bytes);
+        return bytes;
+    }
+
+    public void ReadChunkData(int remainingBytesToRead, Stream? stream = null)
+    {
         while (remainingBytesToRead > 0)
         {
             var bytesToRead = m_Buffer.Length < remainingBytesToRead ? m_Buffer.Length : remainingBytesToRead;
@@ -231,7 +248,7 @@ internal sealed class PngReader
             if (bytesRead == 0)
                 throw UnexpectedEndOfStream();
             m_Crc32.Update(m_Buffer.AsSpan(0, bytesRead));
-            stream.Write(m_Buffer, 0, bytesRead);
+            stream?.Write(m_Buffer, 0, bytesRead);
             remainingBytesToRead -= bytesRead;
         }
     }
@@ -280,22 +297,19 @@ internal sealed class PngReader
 
     public BkgdChunkData ReadBkgdChunkData(int chunkSize)
     {
-        var data = new byte[chunkSize];
-        ReadBytes(data);
+        var data = ReadChunkBytes(chunkSize);
         return new BkgdChunkData { Data = data };
     }
 
     public SbitChunkData ReadSbitChunkData(int chunkSize)
     {
-        var data = new byte[chunkSize];
-        ReadBytes(data);
+        var data = ReadChunkBytes(chunkSize);
         return new SbitChunkData { Data = data };
     }
 
     public IccpChunkData ReadIccpChunkData(int chunkSize)
     {
-        var data = new byte[chunkSize];
-        ReadBytes(data);
+        var data = ReadChunkBytes(chunkSize);
 
         var nullIndex = Array.IndexOf(data, (byte)0);
         var profileName = Encoding.Latin1.GetString(data, 0, nullIndex);
@@ -308,8 +322,7 @@ internal sealed class PngReader
 
     public ExifChunkData ReadExifChunkData(int chunkSize)
     {
-        var data = new byte[chunkSize];
-        ReadBytes(data);
+        var data = ReadChunkBytes(chunkSize);
         return new ExifChunkData { Data = data };
     }
 
@@ -324,19 +337,5 @@ internal sealed class PngReader
             YAxisPPU = yAxisPpu,
             UnitSpecifier = (UnitSpecifier)unitSpecifier
         };
-    }
-
-    public void ReadChunkData(int totalBytesToRead)
-    {
-        while (totalBytesToRead > 0)
-        {
-            var bytesToRead = m_Buffer.Length < totalBytesToRead ? m_Buffer.Length : totalBytesToRead;
-            var bytesRead = m_Stream.Read(m_Buffer, 0, bytesToRead);
-            // Stream.Read returns 0 at the end of the stream; without this check the loop never ends
-            if (bytesRead == 0)
-                throw UnexpectedEndOfStream();
-            m_Crc32.Update(m_Buffer.AsSpan(0, bytesRead));
-            totalBytesToRead -= bytesRead;
-        }
     }
 }

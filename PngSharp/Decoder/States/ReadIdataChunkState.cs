@@ -18,7 +18,7 @@ internal sealed class ReadIdataChunkState : IDecoderState
         var decoder = m_Decoder;
         var header = m_Header;
         var reader = decoder.Reader;
-        reader.ReadIdatChunkDataIntoStream(header, decoder.CompressedPixelDataStream);
+        reader.ReadChunkData(header.ChunkSizeInBytes, decoder.CompressedPixelDataStream);
         reader.ReadAndValidateCrc(HeaderIds.IDAT);
         decoder.State = decoder.ReadChunkState;
     }
