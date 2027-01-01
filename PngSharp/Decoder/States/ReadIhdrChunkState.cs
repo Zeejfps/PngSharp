@@ -22,6 +22,8 @@ internal sealed class ReadIhdrChunkState : IDecoderState
         reader.ReadChunkHeader(out var header);
         if (header.Id != HeaderIds.IHDR)
             throw new PngFormatException("Expected IHDR chunk");
+        if (header.ChunkSizeInBytes != 13)
+            throw new PngFormatException("IHDR chunk length must be 13.");
         var data = reader.ReadIhdrChunkData();
         reader.ReadAndValidateCrc(HeaderIds.IHDR);
 
