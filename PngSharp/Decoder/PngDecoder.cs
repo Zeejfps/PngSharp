@@ -21,6 +21,7 @@ internal sealed class PngDecoder : IDisposable, IAsyncDisposable
     public PngReader Reader { get; }
     public IDecoderState State { get; set; }
     public IhdrChunkData IhdrChunkData { get; set; }
+    public int PixelDataLength { get; set; }
     public Stream CompressedPixelDataStream { get; }
     public Stream PixelDataStream { get; }
     public PlteChunkData? Plte { get; set; }

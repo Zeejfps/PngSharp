@@ -371,18 +371,11 @@ internal sealed class RawPngBuilder : IRawPngBuilder
 
     private static void ValidateBitDepth(byte bitDepth, ColorType colorType)
     {
-        byte[] allowed = colorType switch
-        {
-            ColorType.Grayscale => [1, 2, 4, 8, 16],
-            ColorType.TrueColor => [8, 16],
-            ColorType.IndexedColor => [1, 2, 4, 8],
-            ColorType.GrayscaleWithAlpha => [8, 16],
-            ColorType.TrueColorWithAlpha => [8, 16],
-            _ => throw new InvalidOperationException($"Unknown ColorType: {colorType}."),
-        };
-
-        if (Array.IndexOf(allowed, bitDepth) < 0)
+        var allowed = IhdrChunkData.GetAllowedBitDepths(colorType);
+        if (allowed.IsEmpty)
+            throw new InvalidOperationException($"Unknown ColorType: {colorType}.");
+        if (!allowed.Contains(bitDepth))
             throw new InvalidOperationException(
-                $"BitDepth {bitDepth} is not valid for {colorType}. Allowed values: {string.Join(", ", allowed)}.");
+                $"BitDepth {bitDepth} is not valid for {colorType}. Allowed values: {string.Join(", ", allowed.ToArray())}.");
     }
 }

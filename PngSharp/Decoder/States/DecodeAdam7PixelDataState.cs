@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using PngSharp.Api.Exceptions;
 using PngSharp.Spec;
 using PngSharp.Spec.AdaptiveFilter;
 
@@ -29,9 +30,9 @@ internal sealed class DecodeAdam7PixelDataState : IDecoderState
 
         // After unpacking, sub-byte pixels are 1 byte each
         var bpp = isSubByte ? 1 : bytesPerPixel;
-        var finalPixels = new byte[width * height * bpp];
+        var finalPixels = new byte[decoder.PixelDataLength];
 
-        var maxPassWidth = Adam7.GetPassWidth(width, Adam7.PassCount - 1);
+        var maxPassWidth = Adam7.GetMaxPassWidth(width, height);
         var maxPassScanlineByteWidth = Adam7.GetPassScanlineByteWidth(maxPassWidth, bitsPerPixel);
 
         IRowReader rowReader = isSubByte
@@ -71,6 +72,8 @@ internal sealed class DecodeAdam7PixelDataState : IDecoderState
             }
         }
 
+        if (decompressionStream.ReadByte() != -1)
+            throw new PngFormatException("More decompressed pixel data than expected.");
         decoder.PixelDataStream.Write(finalPixels);
         decoder.State = decoder.DoneState;
     }
