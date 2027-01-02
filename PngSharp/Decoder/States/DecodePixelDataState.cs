@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using PngSharp.Api.Exceptions;
 using PngSharp.Spec;
 using PngSharp.Spec.AdaptiveFilter;
 
@@ -57,6 +58,8 @@ internal sealed class DecodePixelDataState : IDecoderState
             adaptiveFilter.Reverse(decoder.PixelDataStream, decompressionStream);
         }
 
+        if (decompressionStream.ReadByte() != -1)
+            throw new PngFormatException("More decompressed pixel data than expected.");
         decoder.State = decoder.DoneState;
     }
 }

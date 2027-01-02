@@ -10,6 +10,14 @@ public readonly record struct IhdrChunkData
     public FilterMethod FilterMethod { get; init; }
     public InterlaceMethod InterlaceMethod { get; init; }
 
+    internal static ReadOnlySpan<byte> GetAllowedBitDepths(ColorType colorType) => colorType switch
+    {
+        ColorType.Grayscale => [1, 2, 4, 8, 16],
+        ColorType.IndexedColor => [1, 2, 4, 8],
+        ColorType.TrueColor or ColorType.GrayscaleWithAlpha or ColorType.TrueColorWithAlpha => [8, 16],
+        _ => [],
+    };
+
     public int GetBitsPerPixel()
     {
         return ColorType switch
@@ -25,5 +33,5 @@ public readonly record struct IhdrChunkData
 
     public int GetBytesPerPixel() => (GetBitsPerPixel() + 7) / 8;
 
-    public int GetScanlineByteWidth() => ((int)Width * GetBitsPerPixel() + 7) / 8;
+    public int GetScanlineByteWidth() => checked((int)(((long)Width * GetBitsPerPixel() + 7) / 8));
 }

@@ -1,4 +1,5 @@
-﻿using PngSharp.Spec.AdaptiveFilter.Types;
+﻿using PngSharp.Api.Exceptions;
+using PngSharp.Spec.AdaptiveFilter.Types;
 
 namespace PngSharp.Spec.AdaptiveFilter;
 
@@ -26,20 +27,24 @@ internal sealed class PngAdaptiveFilter
             m_AllFilterTypes.Add(filter.Kind, filter);
     }
 
+    // Two unfiltered rows and one filtered row, including its filter byte.
+    internal static long GetBufferSize(int scanlineByteWidth) => 3L * scanlineByteWidth + 1;
+
     public void Reverse(Stream outputStream, Stream inputStream)
     {
         var height = m_Height;
 
         var strideUnfiltered = m_ScanlineByteWidth;
         var strideFiltered = strideUnfiltered + 1;
-        var buffer = new byte[strideUnfiltered + strideUnfiltered + strideFiltered];
+        var buffer = new byte[GetBufferSize(strideUnfiltered)];
         var outputRow = new Span<byte>(buffer, 0, strideUnfiltered);
         var prevRow = new Span<byte>(buffer, strideUnfiltered, strideUnfiltered);
         var currRow = new Span<byte>(buffer, strideUnfiltered + strideUnfiltered, strideFiltered);
         
         for (var i = 0; i < height; i++)
         {
-            inputStream.ReadExactly(currRow);
+            if (inputStream.ReadAtLeast(currRow, currRow.Length, throwOnEndOfStream: false) != currRow.Length)
+                throw new PngFormatException("Less decompressed pixel data than expected.");
             var filterKind = (AdaptiveFilterTypeKind)currRow[0];
             var filter = GetFilterByKind(filterKind);
             filter.Reverse(outputRow, currRow[1..], prevRow);
@@ -62,7 +67,7 @@ internal sealed class PngAdaptiveFilter
 
         var strideUnfiltered = m_ScanlineByteWidth;
         var strideFiltered = strideUnfiltered + 1;
-        var buffer = new byte[strideUnfiltered + strideUnfiltered + strideFiltered];
+        var buffer = new byte[GetBufferSize(strideUnfiltered)];
         var currRow = new Span<byte>(buffer, 0, strideUnfiltered);
         var prevRow = new Span<byte>(buffer, strideUnfiltered, strideUnfiltered);
         var outputRow = new Span<byte>(buffer, strideUnfiltered + strideUnfiltered, strideFiltered);

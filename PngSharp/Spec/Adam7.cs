@@ -13,19 +13,25 @@ internal static class Adam7
     {
         if (imageWidth <= ColStart[pass])
             return 0;
-        return (imageWidth - ColStart[pass] + ColInc[pass] - 1) / ColInc[pass];
+        return 1 + (imageWidth - ColStart[pass] - 1) / ColInc[pass];
     }
 
     public static int GetPassHeight(int imageHeight, int pass)
     {
         if (imageHeight <= RowStart[pass])
             return 0;
-        return (imageHeight - RowStart[pass] + RowInc[pass] - 1) / RowInc[pass];
+        return 1 + (imageHeight - RowStart[pass] - 1) / RowInc[pass];
+    }
+
+    public static int GetMaxPassWidth(int width, int height)
+    {
+        // The full-width final pass is empty for a single row.
+        return height == 1 ? Math.Max(1, width / 2) : width;
     }
 
     public static int GetPassScanlineByteWidth(int passWidth, int bitsPerPixel)
     {
-        return (passWidth * bitsPerPixel + 7) / 8;
+        return checked((int)(((long)passWidth * bitsPerPixel + 7) / 8));
     }
 
     public static int GetColStart(int pass) => ColStart[pass];

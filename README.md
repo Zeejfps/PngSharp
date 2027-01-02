@@ -20,6 +20,12 @@ A fast, low-allocation, pure C# PNG encoder/decoder with zero native dependencie
 
 ## Decoding
 
+The decoder validates IHDR fields and checks that pixel and filter buffers
+fit in .NET arrays before reading image data. It throws `PngFormatException`
+for invalid headers, unrepresentable buffer sizes or a mismatch between the
+expected and actual number of decompressed scanline bytes. These checks do
+not impose a memory budget.
+
 ```C#
 // Decode from a file
 var png = Png.DecodeFromFile("image.png");

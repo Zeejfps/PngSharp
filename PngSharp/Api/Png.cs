@@ -51,10 +51,9 @@ public static class Png
         using var decoder = new PngDecoder(reader, Logger);
         decoder.Decode();
         var ihdr = decoder.IhdrChunkData;
-        var pixelData = new byte[(int)ihdr.Width * (int)ihdr.Height * ihdr.GetBytesPerPixel()];
+        var pixelData = new byte[decoder.PixelDataLength];
         decoder.PixelDataStream.Position = 0;
-        var pixelsRead = decoder.PixelDataStream.Read(pixelData);
-        // TODO: verify pixelsRead matches?
+        decoder.PixelDataStream.ReadExactly(pixelData);
 
         return new RawPng
         {
